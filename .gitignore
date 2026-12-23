@@ -1,0 +1,22 @@
+frontend/node_modules/
+frontend/node/
+frontend/dist-demo/
+target/
+data/
+
+# 附带脚本与文档不上传
+docs/
+start.bat
+start.ps1
+*.bat
+*.ps1
+*.doc
+*.docx
+*.pdf
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

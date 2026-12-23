@@ -1,0 +1,42 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: course-qa-assistant
+  main:
+    # 同时引入 web 与 webflux 时，强制使用 Servlet (Tomcat) 模式
+    web-application-type: servlet
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          no-cache: true
+          must-revalidate: true
+  # 禁用默认启动时的强制 OpenAI Key 校验（由前端动态传入）
+  ai:
+    openai:
+      api-key: "placeholder-configured-in-ui"
+      base-url: "http://localhost:11434"
+      chat:
+        options:
+          model: "qwen2.5:3b"
+          temperature: 0.3
+
+qa:
+  # 输入合法性校验配置
+  validation:
+    max-question-length: 1000
+    max-title-length: 50
+  # HTTP 超时与重试配置
+  ai:
+    connect-timeout-seconds: 10
+    read-timeout-seconds: 90
+    max-retry-attempts: 2
+    retry-backoff-millis: 1200
+    max-memory-messages: 20
+    default-temperature: 0.3
+  # 本地存储与导出目录
+  storage:
+    sessions-dir: "./data/sessions"
+    exports-dir: "./data/exports"

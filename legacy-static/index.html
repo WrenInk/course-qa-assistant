@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能课程知识点答疑助手</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="app-shell">
+    <!-- 左侧可折叠会话侧边栏 -->
+    <aside id="sidebar" class="sidebar">
+        <div class="sidebar-top">
+            <button id="btnNewChat" class="btn-new-chat" title="开启新对话（清空上下文）">
+                <span class="icon-plus">+</span>
+                <span>新建对话</span>
+            </button>
+            <button id="btnCollapseSidebar" class="icon-btn" title="收起侧边栏" aria-label="收起侧边栏">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="18" height="18" rx="2"/>
+                    <line x1="9" y1="3" x2="9" y2="21"/>
+                </svg>
+            </button>
+        </div>
+
+        <div class="sidebar-section-label">历史会话</div>
+        <div id="sessionList" class="session-list">
+            <!-- 动态渲染会话项（仅保留：重命名、导出、删除 3 个小按钮） -->
+        </div>
+
+        <!-- 底部模型接入配置与终端入口 -->
+        <div class="sidebar-footer">
+            <button id="btnToggleConfig" class="footer-toggle-btn">
+                <span class="footer-toggle-left">
+                    <span id="statusDot" class="status-dot idle"></span>
+                    <span>模型接入配置</span>
+                </span>
+                <span id="configChevron" class="chevron">▾</span>
+            </button>
+
+            <div id="modelConfigPanel" class="config-panel">
+                <div class="preset-row">
+                    <span class="preset-label">快速填充：</span>
+                    <button type="button" class="preset-chip" data-preset="ollama">本地 Ollama</button>
+                    <button type="button" class="preset-chip" data-preset="deepseek">DeepSeek</button>
+                </div>
+
+                <div class="field-group">
+                    <label for="inputBaseUrl">
+                        Base URL
+                        <span class="tooltip-wrap" tabindex="0">
+                            <span class="tooltip-icon">?</span>
+                            <span class="tooltip-box">
+                                填写 OpenAI 兼容接口地址：<br>
+                                • 本地 Ollama：<code>http://localhost:11434</code><br>
+                                • DeepSeek：<code>https://api.deepseek.com/v1</code><br>
+                                • 通义千问：<code>https://dashscope.aliyuncs.com/compatible-mode/v1</code>
+                            </span>
+                        </span>
+                    </label>
+                    <input id="inputBaseUrl" type="text" placeholder="http://localhost:11434" autocomplete="off">
+                </div>
+
+                <div class="field-group">
+                    <label for="inputApiKey">
+                        API Key
+                        <span class="tooltip-wrap" tabindex="0">
+                            <span class="tooltip-icon">?</span>
+                            <span class="tooltip-box">
+                                模型服务鉴权密钥：<br>
+                                • 本地 Ollama 无需密钥，可直接留空<br>
+                                • 云端服务请填写平台颁发的 <code>sk-...</code> Key（仅保存在本地浏览器）
+                            </span>
+                        </span>
+                    </label>
+                    <div class="password-wrap">
+                        <input id="inputApiKey" type="password" placeholder="本地 Ollama 可留空" autocomplete="off">
+                        <button type="button" id="btnToggleKeyVis" class="eye-btn" title="显示/隐藏 Key">👁</button>
+                    </div>
+                </div>
+
+                <div class="field-group">
+                    <label for="inputModelName">
+                        Model Name
+                        <span class="tooltip-wrap" tabindex="0">
+                            <span class="tooltip-icon">?</span>
+                            <span class="tooltip-box">
+                                填写要调用的模型名称：<br>
+                                • Ollama 本地：<code>qwen2.5:3b</code> / <code>qwen2.5:7b</code> / <code>llama3.1</code><br>
+                                • 云端模型：<code>deepseek-chat</code> / <code>qwen-plus</code> / <code>gpt-4o-mini</code>
+                            </span>
+                        </span>
+                    </label>
+                    <input id="inputModelName" type="text" placeholder="qwen2.5:3b" autocomplete="off">
+                </div>
+
+                <div class="config-actions">
+                    <button type="button" id="btnSaveConfig" class="btn-secondary">保存配置</button>
+                    <button type="button" id="btnTestConn" class="btn-primary">测试连接</button>
+                </div>
+            </div>
+
+            <button id="btnOpenConsole" class="btn-console-entry" title="打开网页控制台终端面板">
+                <span>&gt;_</span>
+                <span>打开终端面板</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- 右侧主聊天区域 -->
+    <main class="main-area">
+        <!-- 顶部极简栏 -->
+        <header class="top-bar">
+            <div class="top-bar-left">
+                <button id="btnExpandSidebar" class="icon-btn hidden" title="展开侧边栏" aria-label="展开侧边栏">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="18" height="18" rx="2"/>
+                        <line x1="9" y1="3" x2="9" y2="21"/>
+                    </svg>
+                </button>
+                <div class="skill-picker-wrap">
+                    <label for="skillSelect" class="sr-only">选择 Skill</label>
+                    <select id="skillSelect" class="skill-select" title="切换课程答疑 Skill 角色提示词"></select>
+                    <span id="skillDescBadge" class="skill-desc-badge"></span>
+                </div>
+            </div>
+
+            <div class="top-bar-right">
+                <span id="activeModelPill" class="model-pill" title="点击修改模型配置">未配置模型</span>
+                <button id="btnHeaderConsole" class="btn-ghost-sm" title="打开网页终端面板">&gt;_ 终端</button>
+            </div>
+        </header>
+
+        <!-- 对话中网络连接异常自定义 Alert 横幅（非原生 window.alert） -->
+        <div id="networkAlertBanner" class="network-alert hidden" role="alert">
+            <div class="network-alert-content">
+                <span class="alert-icon">⚠</span>
+                <div>
+                    <div class="alert-title">模型服务连接异常</div>
+                    <div id="networkAlertText" class="alert-desc">当前无法连接到模型服务，已切换友好降级提示。</div>
+                </div>
+            </div>
+            <div class="network-alert-actions">
+                <button id="btnAlertOpenConfig" class="btn-alert-link">检查配置</button>
+                <button id="btnAlertClose" class="btn-alert-close" aria-label="关闭提示">×</button>
+            </div>
+        </div>
+
+        <!-- 中间流式消息流 -->
+        <section id="chatScroll" class="chat-scroll">
+            <div id="chatContainer" class="chat-container">
+                <!-- 空状态欢迎页 -->
+                <div id="emptyState" class="empty-state">
+                    <div class="brand-logo">QA</div>
+                    <h1>智能课程知识点答疑助手</h1>
+                    <p class="empty-subtitle">
+                        默认采用【知识点定义 + 代码/实例 + 易错点辨析】三段式结构化回答，支持多轮追问与上下文记忆。
+                    </p>
+                    <div class="quick-prompts">
+                        <button class="quick-card" data-prompt="请讲解 Java 中抽象类与接口的区别及各自使用场景">
+                            <span class="quick-tag">Java 基础</span>
+                            <span class="quick-text">抽象类与接口的区别及各自使用场景</span>
+                        </button>
+                        <button class="quick-card" data-prompt="请解释快速排序的核心思想、Java实现以及时间复杂度">
+                            <span class="quick-tag">数据结构</span>
+                            <span class="quick-text">快速排序的核心思想、实现与复杂度</span>
+                        </button>
+                        <button class="quick-card" data-prompt="什么是梯度下降算法？学习率过大或过小会有什么问题？">
+                            <span class="quick-tag">人工智能</span>
+                            <span class="quick-text">梯度下降原理与学习率选择易错点</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 动态消息列表 -->
+                <div id="messageList" class="message-list"></div>
+            </div>
+        </section>
+
+        <!-- 底部固定输入框 -->
+        <footer class="composer-wrap">
+            <div class="composer-inner">
+                <div id="validationHint" class="validation-hint hidden"></div>
+                <div class="composer-box">
+                    <textarea id="questionInput"
+                              rows="1"
+                              placeholder="输入课程知识点问题（Enter 发送，Shift + Enter 换行）..."></textarea>
+                    <button id="btnSend" class="btn-send" title="发送问题" aria-label="发送问题">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <line x1="12" y1="19" x2="12" y2="5"/>
+                            <polyline points="5 12 12 5 19 12"/>
+                        </svg>
+                    </button>
+                    <button id="btnStop" class="btn-stop hidden" title="停止生成" aria-label="停止生成">
+                        <span class="stop-square"></span>
+                    </button>
+                </div>
+                <div class="composer-meta">
+                    <span class="meta-tip">多轮上下文记忆已默认开启 · 切换左上角 Skill 可改变回答风格</span>
+                    <span id="charCounter" class="char-counter">0 / 1000</span>
+                </div>
+            </div>
+        </footer>
+    </main>
+</div>
+
+<!-- Toast 通知容器 -->
+<div id="toastContainer" class="toast-container"></div>
+
+<!-- 自定义弹窗：网络连接失败 Alert Modal -->
+<div id="alertModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+        <div class="modal-header">
+            <h3>⚠ 模型服务连接失败</h3>
+            <button class="modal-close" data-close-modal="alertModal">×</button>
+        </div>
+        <div class="modal-body">
+            <p id="alertModalMessage" class="modal-text"></p>
+            <p class="modal-subtext">系统已在对话区为您保留友好降级提示，修复配置或网络后可直接点击消息下方的“重试”。</p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-secondary" data-close-modal="alertModal">我知道了</button>
+            <button id="btnAlertModalConfig" class="btn-primary">打开模型配置</button>
+        </div>
+    </div>
+</div>
+
+<!-- 自定义弹窗：重命名会话 -->
+<div id="renameModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+        <div class="modal-header">
+            <h3>重命名会话</h3>
+            <button class="modal-close" data-close-modal="renameModal">×</button>
+        </div>
+        <div class="modal-body">
+            <input id="renameInput" type="text" class="modal-input" placeholder="请输入新的会话名称">
+            <div id="renameError" class="inline-error hidden"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-secondary" data-close-modal="renameModal">取消</button>
+            <button id="btnConfirmRename" class="btn-primary">确认重命名</button>
+        </div>
+    </div>
+</div>
+
+<!-- 自定义弹窗：删除确认 -->
+<div id="deleteModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+        <div class="modal-header">
+            <h3>删除会话</h3>
+            <button class="modal-close" data-close-modal="deleteModal">×</button>
+        </div>
+        <div class="modal-body">
+            <p id="deleteModalText" class="modal-text">确定要删除该会话及其本地记录吗？删除后不可恢复。</p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn-secondary" data-close-modal="deleteModal">取消</button>
+            <button id="btnConfirmDelete" class="btn-danger">确认删除</button>
+        </div>
+    </div>
+</div>
+
+<!-- 网页终端弹窗面板（Web Console） -->
+<div id="consoleModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-console">
+        <div class="console-header">
+            <div class="console-title">
+                <span class="dot red"></span>
+                <span class="dot yellow"></span>
+                <span class="dot green"></span>
+                <span>课程答疑助手 · Web 控制台终端</span>
+            </div>
+            <button class="modal-close console-close" data-close-modal="consoleModal">×</button>
+        </div>
+        <div id="consoleOutput" class="console-output"></div>
+        <form id="consoleForm" class="console-input-bar">
+            <span class="console-prompt">qa&gt;</span>
+            <input id="consoleInput" type="text" placeholder="输入课程问题，或输入 help / skills / new / export / test / clear ..." autocomplete="off">
+            <button type="submit" class="btn-console-run">执行</button>
+        </form>
+    </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
